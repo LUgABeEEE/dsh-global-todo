@@ -55,6 +55,14 @@ no person has answered yet.*
 It is one function, not a convention. The panel's done button, `global_todo_done`, a bulk complete
 and the watcher all go through the same service path, so no writer can opt out of the gate.
 
+**Answered as a weekly batch, not as a per-record duty.** Measured on this machine's own list on
+2026-12-02: 21 claims waited for a word, up to three weeks, and *none* had ever been answered one at
+a time. So the weekly report carries the queue itself (`review.items`, oldest first) and one
+`POST /review-all` answers all of it in a single write — one look, one button, empty again. Two
+consequences follow: the retention sweep leaves an unanswered claim alone (`purgeFinished`), because
+deleting the question is not the same as deleting finished work; and confirming never changes the
+status, it only takes the record off the queue, so a batch answer cannot hide work that was not done.
+
 ## Storage
 
 ```
@@ -500,6 +508,12 @@ starting it cheap. Scheduled execution belongs in a scheduler plugin.
 that can do nothing.
 
 ### Triage, the gate and the watchdog: rules before a model
+
+> **This layer is not on `main`.** It shipped inside 0.23.0, was taken off in 0.23.1
+> (`refactor: take the exploration layer off main`) because it turned a human-owned list into a
+> queue with opinions about whose move it was, and the README kept describing it for two more
+> releases — a user-facing lie this file is not repeating. What follows is the record of what was
+> tried and why, not documentation of code you can read here.
 
 `lib/triage.js`, `lib/gate.js` and `lib/watchdog.js` answer three questions about the same record —
 who has to move, whether a hand-off is affordable, and whether a hand-off that started went

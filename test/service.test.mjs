@@ -571,3 +571,26 @@ test('every tab counts what it lists, including a record closed before it was ad
     await env.cleanup()
   }
 })
+
+test('the weekly pass answers every pending claim in one write', async () => {
+  const env = await harness()
+  try {
+    const first = await env.service.create({ title: '第一条' }, { by: 'agent', source: 'tool' })
+    const second = await env.service.create({ title: '第二条' }, { by: 'agent', source: 'tool' })
+    const already = await env.service.create({ title: '已经确认过' }, { by: 'agent', source: 'tool' })
+    for (const id of [first.id, second.id, already.id]) await env.service.complete(id, { summary: 'done' }, { by: 'agent' })
+    await env.service.review(already.id, 'confirm', { by: 'human' })
+
+    const result = await env.service.confirmAllReview({ by: 'human' })
+    assert.equal(result.confirmed, 2, 'only the claims still waiting')
+    assert.deepEqual(result.ids.sort(), [first.id, second.id].sort())
+    for (const id of [first.id, second.id]) {
+      const record = await env.service.get(id)
+      assert.equal(record.review, null, 'answered')
+      assert.equal(record.status, 'done', 'confirming keeps the work finished')
+    }
+    assert.deepEqual(await env.service.confirmAllReview({ by: 'human' }), { confirmed: 0, ids: [] }, 'a second pass is a no-op')
+  } finally {
+    await env.cleanup()
+  }
+})
