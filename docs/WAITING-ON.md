@@ -1,8 +1,9 @@
 # A declared blocker: `waitingOn`
 
-**Status: proposal.** Nothing in this file is implemented. It is the implementation study behind
-the design note in `DESIGN.md` («Considered: a declared blocker»), written so the next person can
-either build it or argue with it on specifics.
+**Status: implemented on `main`, not yet released.** The study below is what was built: two
+scalar fields, resolution at write time, the badge and the weekly block. It stays here as the
+record of *why* those shapes were chosen, so the next change to the field has something to
+argue with.
 
 The ask came from [discussion #8](https://github.com/LUgABeEEE/dsh-global-todo/discussions/8),
 item 2: three records — test TRAE's model prices, make mneme's config take effect, make PATHEXT drop
@@ -140,6 +141,17 @@ automatically; `normalizeStored` makes imported documents from older versions va
   writer said.)
 - No multi-value blockers. A record waits on one thing; if it waits on two, the second one is a
   note.
+
+## Notes after building it
+
+- Grouping lives in `report.js` (pure, over the record list), not in the service as first
+  sketched: the report is the only reader that needs groups, and a pure function is what the
+  tests can pin.
+- `service.list` / `get` attach an ephemeral `waitingFor { seq, title, status, closed }` so the
+  panel can show the live name of a renamed or renumbered prerequisite without a second request.
+- The one interaction that had to be settled while coding: `normalizeStored` clears `waitingOn`
+  on a closed record, the same repair the inbox tags get. Without it, a record closed by an older
+  write would arrive on another machine still looking blocked.
 
 ## Open questions
 

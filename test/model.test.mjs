@@ -13,6 +13,7 @@ import {
   counts,
   createTodo,
   isOverdue,
+  isStale,
   isValidDue,
   parseDueText,
   newId,
@@ -558,4 +559,40 @@ test('every door that closes a record takes the waiting-room tags off', () => {
     assert.deepEqual(todo.tags, ['keep'], 'both waiting rooms let go at once')
     assert.equal(todo.inboxReason, '')
   }
+})
+
+test('what a record waits for is a label: trimmed, collapsed, capped', () => {
+  const todo = createTodo({ title: 'x', waitingOn: '  重启   DSH ' }, { now: NOW })
+  assert.equal(todo.waitingOn, '重启 DSH')
+  assert.equal(todo.waitingOnId, '')
+  const patched = applyPatch(todo, { waitingOn: 'Elsevier   回复' }, { now: NOW })
+  assert.deepEqual(patched, ['waitingOn'])
+  assert.equal(todo.waitingOn, 'Elsevier 回复')
+  assert.throws(() => applyPatch(todo, { waitingOn: 'x'.repeat(LIMITS.waiting + 1) }, { now: NOW }), /最多/)
+  // Clearing the sentence clears the pointer with it: the old reference is no longer what the
+  // writer said.
+  applyPatch(todo, { waitingOn: '' }, { now: NOW })
+  assert.equal(todo.waitingOn, '')
+  assert.equal(todo.waitingOnId, '')
+})
+
+test('closing a record stops it waiting, and the trail says so', () => {
+  const todo = createTodo({ title: '等重启', waitingOn: '重启 DSH' }, { now: NOW })
+  todo.waitingOnId = 't-12345678'
+  completeTodo(todo, { summary: '做完了' }, { now: NOW + 1000, by: 'agent' })
+  assert.equal(todo.waitingOn, '')
+  assert.equal(todo.waitingOnId, '')
+  assert.equal(todo.activity.at(-1).kind, 'unblocked', 'the trail says why it stopped waiting')
+  // A stored record from before the rule is repaired the same way on read.
+  const stored = normalizeStored({ id: 't-legacy2', title: '旧', status: 'done', waitingOn: '等别人', waitingOnId: 't-12345678', createdAt: NOW, updatedAt: NOW })
+  assert.equal(stored.waitingOn, '')
+  assert.equal(stored.waitingOnId, '')
+})
+
+test('a declared blocker keeps a record out of the stale feed', () => {
+  const old = createTodo({ title: '等审稿', waitingOn: 'Elsevier 回复' }, { now: NOW })
+  const plain = createTodo({ title: '没人管' }, { now: NOW })
+  const later = NOW + 30 * 86_400_000
+  assert.equal(isStale(old, later), false, 'waiting on somebody else is not being forgotten')
+  assert.equal(isStale(plain, later), true)
 })

@@ -56,3 +56,23 @@ test('an empty queue is reported as empty, not as a missing field', () => {
   const report = weeklyReport([todo()], { now: NOW })
   assert.deepEqual(report.review, { count: 0, oldestDays: 0, items: [], truncated: false })
 })
+
+test('the week groups what several records wait for, and names the ones a closed prerequisite frees', () => {
+  const prerequisite = todo({ id: 't-p', seq: 9, title: '重启 DSH', status: 'done', doneAt: NOW - DAY })
+  const first = todo({ id: 't-a', seq: 1, title: '测 TRAE', waitingOn: '重启 DSH', waitingOnId: 't-p', updatedAt: NOW - 2 * DAY })
+  const second = todo({ id: 't-b', seq: 2, title: 'PATHEXT', waitingOn: '重启 DSH', updatedAt: NOW - 5 * DAY })
+  const other = todo({ id: 't-c', seq: 3, title: '跟踪审稿', waitingOn: 'Elsevier 回复', updatedAt: NOW - DAY })
+  const closed = todo({ id: 't-d', seq: 4, title: '已经关了', status: 'done', waitingOn: '重启 DSH' })
+
+  const report = weeklyReport([prerequisite, first, second, other, closed], { now: NOW })
+  assert.equal(report.waiting.count, 3, 'a closed record waits for nothing')
+  assert.deepEqual(
+    report.waiting.groups.map((group) => [group.text, group.count]),
+    [['重启 DSH', 2], ['Elsevier 回复', 1]],
+    'one fact, said once',
+  )
+  assert.equal(report.waiting.ready.length, 1, 'only the pointer whose prerequisite closed')
+  assert.equal(report.waiting.ready[0].id, 't-a')
+  assert.equal(report.waiting.ready[0].prerequisite.seq, 9)
+  assert.deepEqual(report.waiting.groups[0].seqs, [1, 2])
+})

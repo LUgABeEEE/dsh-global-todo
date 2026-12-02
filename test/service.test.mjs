@@ -594,3 +594,75 @@ test('the weekly pass answers every pending claim in one write', async () => {
     await env.cleanup()
   }
 })
+
+test('a record can name the record it waits for, and the pointer survives a rename', async () => {
+  const env = await harness()
+  try {
+    const prerequisite = await env.service.create({ title: '重启 DSH', dueAt: '2026-12-10' }, { by: 'human' })
+    const waiting = await env.service.create({ title: '测 TRAE', waitingOn: `#${prerequisite.seq}` }, { by: 'human' })
+    assert.equal(waiting.waitingOnId, prerequisite.id, 'stored as an id: seq is renumbered by a fold')
+    assert.equal(waiting.waitingOn, '重启 DSH')
+
+    // The row carries the live name of the prerequisite, so a rename or renumber still reads.
+    await env.service.update(prerequisite.id, { title: '重启 DSH 并验证白名单' }, { by: 'human' })
+    const listed = (await env.service.list({ status: 'all' })).todos.find((todo) => todo.id === waiting.id)
+    assert.equal(listed.waitingFor.title, '重启 DSH 并验证白名单')
+    assert.equal(listed.waitingFor.closed, false)
+
+    // Closing the prerequisite makes the hint, not a status change.
+    await env.service.complete(prerequisite.id, { summary: '重启好了' }, { by: 'agent' })
+    const after = (await env.service.list({ status: 'all' })).todos.find((todo) => todo.id === waiting.id)
+    assert.equal(after.waitingFor.closed, true)
+    assert.equal(after.status, 'open', 'the waiting record still belongs to the person')
+
+    // Free text is the other spelling; clearing it releases the row.
+    await env.service.update(waiting.id, { waitingOn: 'Elsevier 回复' }, { by: 'human' })
+    const text = await env.service.get(waiting.id)
+    assert.equal(text.waitingOn, 'Elsevier 回复')
+    assert.equal(text.waitingOnId, '', 'the old pointer is gone with the sentence')
+    await env.service.update(waiting.id, { waitingOn: '' }, { by: 'human' })
+    assert.equal((await env.service.get(waiting.id)).waitingOn, '')
+  } finally {
+    await env.cleanup()
+  }
+})
+
+test('a reference that names nothing is refused, not stored as text', async () => {
+  const env = await harness()
+  try {
+    await assert.rejects(() => env.service.create({ title: 'x', waitingOn: '#999' }, { by: 'human' }), /没有 #999 这条记录/)
+    const self = await env.service.create({ title: '自己等自己' }, { by: 'human' })
+    await assert.rejects(() => env.service.update(self.id, { waitingOn: `#${self.seq}` }, { by: 'human' }), /不能等自己/)
+  } finally {
+    await env.cleanup()
+  }
+})
+
+test('waiting: finds every record that waits on the same words', async () => {
+  const env = await harness()
+  try {
+    const restart = await env.service.create({ title: '测 TRAE', waitingOn: '重启 DSH' }, { by: 'human' })
+    const restart2 = await env.service.create({ title: 'PATHEXT', waitingOn: '重启   DSH' }, { by: 'human' })
+    const reviewers = await env.service.create({ title: '跟踪审稿', waitingOn: 'Elsevier 回复' }, { by: 'human' })
+    const ids = async (query) => (await env.service.list({ status: 'all', query })).todos.map((todo) => todo.id).sort()
+    assert.deepEqual(await ids('waiting:重启'), [restart.id, restart2.id].sort())
+    assert.deepEqual(await ids('waiting:elsevier'), [reviewers.id], 'case-insensitive')
+    assert.deepEqual(await ids('waiting:NAS'), [])
+  } finally {
+    await env.cleanup()
+  }
+})
+
+test('the dispatch prompt says what the record waits for', async () => {
+  const env = await harness()
+  try {
+    const todo = await env.service.create({ title: '测 TRAE', waitingOn: '重启 DSH' }, { by: 'human' })
+    const prompt = env.service.dispatchPrompt(todo)
+    assert.match(prompt, /在等：重启 DSH/)
+    assert.match(prompt, /不要标记完成/)
+    const plain = await env.service.create({ title: '普通' }, { by: 'human' })
+    assert.doesNotMatch(env.service.dispatchPrompt(plain), /在等：/)
+  } finally {
+    await env.cleanup()
+  }
+})

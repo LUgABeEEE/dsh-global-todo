@@ -1206,7 +1206,8 @@ the prerequisite is done, may the group move? — is the auto-running line in `R
 yet*. In miniature it would also re-introduce what 0.23.1 took off `main`: a bucket decided *about*
 a record instead of *by* it.
 
-**A single declared string, `waitingOn`** — recommended.
+**A single declared string, `waitingOn`** — chose this, and built it (`lib/model.js`,
+`lib/service.js`, `lib/report.js`; see `WAITING-ON.md`).
 
 - One field, `waitingOn: ''`: free text (`重启 DSH`, `Elsevier 回复`) or a reference to another
   record (`#10`). Normalisation, `normalizeStored`, `applyPatch` and the fold treat it like any other
