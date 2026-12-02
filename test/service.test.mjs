@@ -92,6 +92,29 @@ test('the search box understands tag:, is:, has: and level: tokens', async () =>
   }
 })
 
+test('is:stale asks the same question as the 陈旧 filter', async () => {
+  // Discussion #8 asked for `is:stale` as the typed form of the 陈旧 view: a record with no
+  // deadline never becomes overdue, so it would otherwise never surface. Both forms must answer
+  // through `isStale`, which also excludes the inbox and anything already closed.
+  let clock = Date.UTC(2026, 10, 1, 12)
+  const env = await harness({}, { now: () => clock })
+  try {
+    const forgotten = await env.service.create({ title: '上个月想起的事' })
+    clock += 25 * 24 * 60 * 60 * 1000
+    const fresh = await env.service.create({ title: '今天想起的事' })
+    clock += 5 * 24 * 60 * 60 * 1000
+
+    const ids = async (query) => (await env.service.list({ status: 'all', query })).todos.map((todo) => todo.id)
+    assert.deepEqual(await ids('is:stale'), [forgotten.id])
+    assert.deepEqual(await ids('is:stale 今天'), [])
+    // The chip and the token agree on the same store (the chip is `status: 'stale'`).
+    assert.deepEqual((await env.service.list({ status: 'stale' })).todos.map((todo) => todo.id), [forgotten.id])
+    assert.equal(fresh.id !== forgotten.id, true)
+  } finally {
+    await env.cleanup()
+  }
+})
+
 test('sorting by created, updated, due and priority behaves predictably', async () => {
   // A stepping clock: three creates can land in the same millisecond on CI, and then the
   // timestamps alone cannot express the order this test is about. Same-millisecond ties are
