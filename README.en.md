@@ -322,7 +322,7 @@ Your list is not touched by install or uninstall: it lives outside the plugin, a
   That is an attempt order: an unloadable target means the next one is tried. Anything with
   nowhere to go comes back with a picker rather than being sent somewhere unchosen, and one
   failure does not abort the batch.
-- **Search syntax** — `tag:release` (or `#ops`), `is:overdue`, `is:active`, `has:link`, `before:2026-11-01` / `after:2026-10-01` (deadline bounds; a half-typed date simply stops filtering),
+- **Search syntax** — `tag:release` (or `#ops`), `is:overdue`, `is:stale`, `is:active`, `has:link`, `before:2026-11-01` / `after:2026-10-01` (deadline bounds; a half-typed date simply stops filtering),
   `has:note`, `level:p0`, plus free words combined with AND (which also match note text). A
   search without a colon behaves exactly as it always did.
 - **Progress notes** — an append-only trail per todo (count on the row, full text and an add
