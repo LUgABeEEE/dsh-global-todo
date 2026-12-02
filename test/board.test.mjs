@@ -229,6 +229,42 @@ test('a finished record leaves the file after the retention window', async () =>
   }
 })
 
+test('a completion still waiting for a person is never purged', async () => {
+  // Found in our own store on 2026-12-02: 21 records awaited a verdict and the oldest was 21.1
+  // days old, so the retention sweep was about to delete a claim nobody had answered. The
+  // tombstone is permanent — deleting the question is not the same as deleting finished work.
+  const env = await harness({ requireExistingFiles: false })
+  try {
+    const waiting = await env.service.create({ title: '等一个人点头' }, { by: 'agent', source: 'tool' })
+    await env.service.complete(waiting.id, { summary: 'Agent 说做完了' }, { by: 'agent' })
+
+    const answered = await env.service.create({ title: '已经点头了' }, { by: 'agent', source: 'tool' })
+    await env.service.complete(answered.id, { summary: '做完了' }, { by: 'agent' })
+    await env.service.review(answered.id, 'confirm', { by: 'human' })
+
+    // Age both past the window.
+    const doc = await env.store.read()
+    for (const id of [waiting.id, answered.id]) {
+      const record = doc.todos.find((todo) => todo.id === id)
+      record.doneAt = Date.now() - 30 * 86_400_000
+      record.updatedAt = record.doneAt
+    }
+    await env.store.write(doc)
+
+    assert.deepEqual(await env.service.purgeFinished({ days: 21 }), { removed: 1 })
+    const after = await env.store.read()
+    assert.equal(after.todos.some((todo) => todo.id === waiting.id), true, 'the unanswered claim stays')
+    assert.equal(after.todos.some((todo) => todo.id === answered.id), false, 'the answered one goes')
+    assert.equal((after.todos.find((todo) => todo.id === waiting.id)?.review?.pending), true, 'and it still asks')
+
+    // Answering it releases the record to the sweep.
+    await env.service.review(waiting.id, 'confirm', { by: 'human' })
+    assert.equal((await env.service.purgeFinished({ days: 21 })).removed, 1)
+  } finally {
+    await env.cleanup()
+  }
+})
+
 test('0 days keeps everything', async () => {
   const env = await harness()
   try {

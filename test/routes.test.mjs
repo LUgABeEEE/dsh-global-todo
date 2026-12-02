@@ -150,6 +150,7 @@ test('the route surface is exactly the documented one', async () => {
         'report',
         'restore',
         'review',
+        'review-all',
         'session',
         'settings',
         'status',
@@ -157,7 +158,7 @@ test('the route surface is exactly the documented one', async () => {
         'update',
       ],
     )
-    assert.equal(env.routes.length, 27, 'twenty-seven paths; /sync is one registration answering GET and POST')
+    assert.equal(env.routes.length, 28, 'twenty-eight paths; /sync is one registration answering GET and POST')
     const sync = env.routes.find((route) => route.path === `${ROUTE_BASE}/sync`)
     assert.match(sync.method, /GET/)
     assert.match(sync.method, /POST/)
