@@ -1190,6 +1190,9 @@ are the same prerequisite seen from two sides; `#532` waits on an index rebuild,
 `#505` on a release. That is a third of the open list whose real state is *"not mine to move"*, and
 the list cannot say so.
 
+The implementation study — fields, write path, rendering, the exact touch points and the tests —
+is in [`WAITING-ON.md`](WAITING-ON.md); this section keeps the design argument.
+
 Three shapes were considered.
 
 **A tag convention** (`等待:重启DSH`). Free — it works today with `tag:` — but rejected as the
