@@ -1176,6 +1176,51 @@ which half landed.
 stray click reaches. `replace` exists for restoring a known-good backup, and it is exact: the
 document that goes in is the document that comes out.
 
+## Considered: a declared blocker (`waitingOn`)
+
+Reported in [discussion #8](https://github.com/LUgABeEEE/dsh-global-todo/discussions/8), item 2,
+with a concrete case: three records — "test TRAE's model prices", "make mneme's new model config
+take effect", "make PATHEXT drop .JS" — all waited on the same act, restarting DSH. Merging them
+into one row would have been clearer to read and would have thrown away each one's acceptance
+criteria, so the shape asked for was "several records, one shared prerequisite".
+
+**The need is measurable on our own list** (2026-12-02, 18 open): seven mention waiting in their own
+text. `#556` (the NAS is offline, three backups failing) and `#570` (re-mount the stale cifs handle)
+are the same prerequisite seen from two sides; `#532` waits on an index rebuild, `#559` on reviewers,
+`#505` on a release. That is a third of the open list whose real state is *"not mine to move"*, and
+the list cannot say so.
+
+Three shapes were considered.
+
+**A tag convention** (`等待:重启DSH`). Free — it works today with `tag:` — but rejected as the
+*design*: it burns the tag namespace, it renders as a taxonomy chip rather than a statement about
+the record, and nothing can ever tell the reader "this one is unblocked now".
+
+**A `blocks` array** (what the discussion proposed). It groups rows by an identical string, which is
+exactly the wanted effect, but it makes a *relation* the unit of storage: the fold has to keep two
+records' arrays in agreement, the panel needs a fourth grouping axis, and the obvious next question —
+the prerequisite is done, may the group move? — is the auto-running line in `ROADMAP.md`'s *Not there
+yet*. In miniature it would also re-introduce what 0.23.1 took off `main`: a bucket decided *about*
+a record instead of *by* it.
+
+**A single declared string, `waitingOn`** — recommended.
+
+- One field, `waitingOn: ''`: free text (`重启 DSH`, `Elsevier 回复`) or a reference to another
+  record (`#10`). Normalisation, `normalizeStored`, `applyPatch` and the fold treat it like any other
+  string field — no new entity, no second array to keep in step.
+- The panel shows a badge (`等：重启 DSH`), a search token (`waiting:重启`), and can group by it;
+  grouping is derived from the string at read time, not stored.
+- When the value is `#seq` and that record is closed, the row may say **前置已完成** — a hint, never a
+  status change. That is the whole ambition: the list tells you the door opened; you walk through it.
+- The dispatch prompt carries one more line ("this waits on X"), so a handed-off conversation knows
+  what it is waiting for instead of reconstructing it from notes.
+
+Declared beats inferred: the removed exploration layer asked a scoring model *whose move it was*,
+while this only records what the writer already knew and never acts on it. The cost is one normal
+field's worth of model + tool schema + panel rendering, in three steps: (1) field and validation,
+(2) badge, token and grouping, (3) the 前置已完成 hint. Nothing in that list changes a status by
+itself.
+
 ## Rejected storage alternatives
 
 **A SQLite database.** Better for thousands of rows and concurrent readers; worse for the
