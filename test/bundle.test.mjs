@@ -485,6 +485,42 @@ test('expanding a row renders its details without an unbound identifier', async 
   }
 })
 
+test('the list views say where the records they do not count went', async () => {
+  // Issue #33: 「全部」 counts the list, and the inbox and Later are outside it by design — so a
+  // person reading 28 with 32 in the file has to be told which four are missing. The chips above
+  // open them; this line says they exist.
+  const runtime = createRuntime()
+  const { registered } = mountPlugin(runtime.React)
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async () => ({
+    status: 200,
+    json: async () => ({
+      ok: true,
+      data: {
+        todos: [],
+        matched: 1,
+        counts: { total: 1, open: 1, doing: 0, done: 0, cancelled: 0, archived: 0, overdue: 0, inbox: 2, someday: 1, stale: 0, review: 0 },
+      },
+    }),
+  })
+  const disposers = []
+  try {
+    const first = runtime.mount(registered.get('main').component, {})
+    for (const effect of first.effects) {
+      const dispose = effect()
+      if (typeof dispose === 'function') disposers.push(dispose)
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const texts = textsOf(runtime.mount(registered.get('main').component, {}).tree).join(' ')
+    assert.match(texts, /2 条在收件箱/, 'the inbox count is named')
+    assert.match(texts, /1 条在「稍后」/, 'and the parked count')
+    assert.match(texts, /不计入这里/, 'and that they are outside this number')
+  } finally {
+    for (const dispose of disposers) dispose()
+    globalThis.fetch = originalFetch
+  }
+})
+
 test('a hot reload replaces the previous stylesheet instead of reusing it', () => {
   // The module is swapped in place on hot reload; the old <style> tag is not.
   // Reusing it renders the new markup against old rules — new class names have no
