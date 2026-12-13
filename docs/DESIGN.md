@@ -1242,6 +1242,12 @@ person between projects, so the file is global and the panel groups nothing by d
 
 ## Compatibility
 
+- **The application root moved once already.** Cordis 4.1 (`0.2.x`) set `ctx.root = self`; Cordis 4.2
+  (`0.3.x`) keeps it behind `Symbol.for('cordis.root')` and removed the property — and on 4.2 reading
+  an uninjected property *throws* (`cannot get property "root" without inject`,
+  `src/reflect.ts`), so `ctx?.root ?? ctx` cannot degrade. `lib/dispatch.js` asks for the symbol first
+  and reads the legacy property inside a `try/catch`; `test/dispatch.test.mjs` pins both generations
+  with a Proxy that throws the way 4.2 does. **Never read `ctx.root` unguarded.**
 - Written against the `0.2.x` service surface and the `defineTool`-era output contract
   (`output.schema` + `output.render`), verified on `0.2.1-rc.2` — where the Host also mounts
   its own directory picker, so the panel's picker path is the shell's native dialog and the
