@@ -1,3 +1,17 @@
+## [0.23.8] — 2026-12-13
+
+- **修好 DSH 0.3（Cordis 4.2）上 `/health` 与派发全部 500**（issue #42，报告人 iamjager416，Windows）。
+  症状：面板一打开就报 `出错了: cannot get property "root" without inject`，「交给 Agent」也发不出去。
+  根因是 `lib/dispatch.js` 的 `rootCtx()` 读 `ctx?.root`：Cordis 4.2 把根上下文挪到
+  `Symbol.for('cordis.root')`（`src/context.ts`：`[symbols.root]: this`），**删掉了 `root` 属性**；
+  而 4.2 的 reflect 处理器读到未注入的属性不是返回 `undefined`，是直接抛
+  `cannot get property "…" without inject`（`src/reflect.ts`）—— 所以 `??` 根本救不了。
+  现在先按符号取根，4.1 的旧属性读取放进 `try/catch` 兜底；两种世代都能用。
+  - 回归测试：一个「读未知属性就抛」的 Cordis 4.2 风格 Proxy ctx，断言 `capabilities()` 正常、
+    派发仍能建会话；另有一条断言「旧属性读取抛错时仍退化为自身」。
+  - `engines.dsh` 从 `<0.3.0` 放宽到 `<0.4.0`：0.3.0-rc.1 上除这两处外插件能加载、工具与面板都在；
+    不放宽的话 0.3 正式版发布当天会被区间挡在门外。0.3 GA 尚未实测，README 与 QUICKSTART 写明了这点。
+
 ## [0.23.7] — 2026-12-08
 
 - **「全部 / 未完成」会说明被它们排除的条目在哪**（issue #33，报告人 qqGit-0528）。
