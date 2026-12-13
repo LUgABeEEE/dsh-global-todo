@@ -192,11 +192,14 @@ What each file shows, and when it is regenerated, is indexed in
 
 ## Requirements
 
-- DeepSeek Harness `0.2.x` (developed on `0.2.1-rc.2`, and verified item by item on **`0.2.1-rc.5`**
-  in a separate instance: the plugin loads, all eleven tools register, the routes answer, the panel
-  renders, and the phone tier and its fold gesture behave. `0.2.1-rc.3` and `rc.4` were checked the
-  same way — they moved the sidebar and interface details, not how this plugin registers its entry.
-  `engines.dsh` is `>=0.2.0-rc.1 <0.3.0`, and a Host outside it skips the bundle instead of warning)
+- DeepSeek Harness `0.2.x` / `0.3.x` (developed on `0.2.1-rc.2`, and verified item by item on
+  **`0.2.1-rc.5`** in a separate instance: the plugin loads, all eleven tools register, the routes
+  answer, the panel renders, and the phone tier and its fold gesture behave. `0.2.1-rc.3` and `rc.4`
+  were checked the same way — they moved the sidebar and interface details, not how this plugin
+  registers its entry. On **0.3.0-rc.1** (Cordis 4.2) `/health` and dispatch used to 500 because
+  `ctx.root` no longer exists; since 0.23.8 the root is read through `Symbol.for('cordis.root')`,
+  with a regression test that throws like Cordis 4.2 does. 0.3 GA is not measured yet.
+  `engines.dsh` is `>=0.2.0-rc.1 <0.4.0`, and a Host outside it skips the bundle instead of warning)
 - Node.js `>= 22.19.0` (the Web profile's own requirement)
 - A **Web** client: the panel is served by the Host's web server. Headless / ACP / SDK keep the
   agent tools but have no panel; an Electron-style desktop client (file:// + IPC) is not

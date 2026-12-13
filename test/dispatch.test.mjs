@@ -107,11 +107,39 @@ function makeCtx(services = {}) {
   return { root, get: root.get }
 }
 
+/**
+ * A Cordis 4.2 context, the way DSH 0.3 hands one to a plugin.
+ *
+ * The root lives behind `Symbol.for('cordis.root')`, there is no `root` property, and *reading* an
+ * unknown property throws (`src/reflect.ts`: `cannot get property "x" without inject`). That last
+ * part is what a plain `{ root, get }` double cannot reproduce — and it is exactly how 0.23.7 broke
+ * on 0.3: `ctx?.root ?? ctx` threw before `??` could help (issue #42).
+ *
+ * @param {{ agents?: object, presets?: object, registry?: object, defaults?: object }} [services]
+ */
+function makeCordis4Ctx(services = {}) {
+  const table = {
+    agents: services.agents,
+    agentPresets: services.presets,
+    workspaceRegistry: services.registry,
+    agentDefaultModel: services.defaults,
+  }
+  const root = { get: (name) => table[name] }
+  const target = { get: root.get }
+  return new Proxy(target, {
+    get(object, property, receiver) {
+      if (property === Symbol.for('cordis.root')) return root
+      if (Reflect.has(object, property)) return Reflect.get(object, property, receiver)
+      throw new Error(`cannot get property "${String(property)}" without inject`)
+    },
+  })
+}
+
 async function harness(config = {}, services = {}, hooks = {}) {
   const dir = await mkdtemp(path.join(tmpdir(), 'gt-dispatch-'))
   const store = createStore({ file: path.join(dir, 'todos.json') })
   const service = createService({ store, config: { requireExistingFiles: false } })
-  const ctx = makeCtx(services)
+  const ctx = hooks.ctx ?? makeCtx(services)
   // A new session without a working directory is refused, so most tests carry a
   // default one; the tests that care about resolution set their own.
   const resolved = { dispatchDir: path.join(dir, 'default-workspace'), ...config }
@@ -187,6 +215,54 @@ test('a new-session hand-off mounts the preset, groups the session and sends the
     assert.equal(stored.sessionId, options.sessionId)
     assert.equal(stored.lastDispatch.ok, true)
     assert.equal(stored.lastDispatch.mode, 'new')
+  } finally {
+    await env.cleanup()
+  }
+})
+
+test('a Cordis 4.2 context keeps the root behind a symbol, and capabilities still answer', async () => {
+  // Issue #42: on DSH 0.3 (Cordis 4.2) `ctx.root` is gone and reading it throws, so every route
+  // that asks the dispatcher for capabilities returned 500. The root is asked for by symbol now.
+  const agents = makeAgents()
+  const env = await harness(
+    { dispatchDir: '/home/me/projects/demo' },
+    { agents },
+    { ctx: makeCordis4Ctx({ agents }) },
+  )
+  try {
+    assert.deepEqual(env.dispatcher.capabilities(), {
+      agents: true,
+      agentPresets: false,
+      agentDefaultModel: false,
+      workspaceRegistry: false,
+    })
+    // And the hand-off itself still resolves services through the same root.
+    const todo = await env.service.create({ title: '在 0.3 上派发' })
+    const result = await env.dispatcher.dispatch(todo.id, { mode: 'new' })
+    assert.equal(result.mode, 'new')
+    assert.equal(agents.created.length, 1, 'the session was created through the root context')
+  } finally {
+    await env.cleanup()
+  }
+})
+
+test('a context that throws on the legacy root read still degrades to itself', async () => {
+  // The narrower half of the same bug: whatever the generation, asking for the root must not throw.
+  const env = await harness({ dispatchDir: '/home/me/projects/demo' }, {}, {
+    ctx: {
+      get: () => undefined,
+      get root() {
+        throw new Error('cannot get property "root" without inject')
+      },
+    },
+  })
+  try {
+    assert.deepEqual(env.dispatcher.capabilities(), {
+      agents: false,
+      agentPresets: false,
+      agentDefaultModel: false,
+      workspaceRegistry: false,
+    })
   } finally {
     await env.cleanup()
   }
