@@ -556,6 +556,12 @@ test('a hot reload replaces the previous stylesheet instead of reusing it', () =
   assert.doesNotMatch(current.textContent, /color:red/)
 })
 
+test('full-width textareas include padding and borders in their width', () => {
+  const rule = source.match(/^\.gt-textarea\s*\{([^}]*)\}/m)?.[1] ?? ''
+  assert.match(rule, /width:\s*100%/)
+  assert.match(rule, /box-sizing:\s*border-box/)
+})
+
 test('only theme tokens that exist are used', () => {
   const tokens = [...source.matchAll(/var\((--[a-z0-9-]+)\)/g)].map((match) => match[1])
   assert.ok(tokens.length > 20, 'the panel is styled with tokens')
