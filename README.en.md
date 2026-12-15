@@ -329,6 +329,15 @@ Your list is not touched by install or uninstall: it lives outside the plugin, a
   record. The row shows `Waiting on X`; when that record closes the row says `Unblocked`, which is
   a hint and never a status change. Closing the record clears the declaration; `waiting:` searches
   it, and the weekly card groups the list by it ("three records wait on the same restart").
+- **The count on the sidebar** (DSH 0.3+): the entry shows how many records are unfinished
+  (`open + doing`), turning warning-coloured with the overdue count in the hover text when
+  something is overdue. With the panel closed it refreshes from `/health` once a minute; a 0.2.x
+  host has no such slot, so nothing is shown and nothing errors.
+- **A hand-off gets the default model's full selection** (DSH 0.3+): a fresh session (or a resumed
+  one with no recorded choice) receives the whole `agentDefaultModel.currentSelection()` —
+  provider, model, optional `reasoningEffort` (this deployment defaults `deepseek-v4.1-flash` to
+  `high`) and optional `maxTokens` — instead of only provider and model. A session that already
+  recorded a model keeps it, as DSH 0.3 specifies.
 - **Search syntax** — `tag:release` (or `#ops`), `is:overdue`, `is:stale`, `is:active`, `waiting:restart`, `has:link`, `before:2026-11-01` / `after:2026-10-01` (deadline bounds; a half-typed date simply stops filtering),
   `has:note`, `level:p0`, plus free words combined with AND (which also match note text). A
   search without a colon behaves exactly as it always did.

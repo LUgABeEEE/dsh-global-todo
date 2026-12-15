@@ -1122,3 +1122,28 @@ test('no two routes claim the same path', async () => {
     await env.cleanup()
   }
 })
+
+test('every route declares anonymous webserver admission', async () => {
+  // DSH 0.3.0 added `WebRoute.auth` and defaults it to `required`, which refuses a
+  // request *before* the handler runs. Every route here is gated by `route()`'s fence
+  // instead — the fence authenticates browsers and lets a credential-less local caller
+  // through — so an undeclared policy silently replaced that design with a 401 for the
+  // Host's own tooling (observed on 0.3.0-rc.1: /health, /list and /export all 401).
+  // One missing `auth` is invisible in this process and fatal on the next Host upgrade,
+  // so the invariant is asserted on the table itself rather than per route.
+  //
+  // `anonymous` is the correct level, not a loosening: the webserver still enforces its
+  // trusted Host/Origin allowlist before the policy is consulted, and the fence still
+  // rejects stale browser tokens (see the fence tests above).
+  const env = await harness()
+  try {
+    const declared = env.routes.filter((route) => route.auth !== 'anonymous')
+    assert.deepEqual(
+      declared.map((route) => `${route.method} ${route.path} auth=${String(route.auth)}`),
+      [],
+      'a route without auth is refused by the 0.3.0 webserver before its fence can judge it',
+    )
+  } finally {
+    await env.cleanup()
+  }
+})
