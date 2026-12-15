@@ -452,7 +452,7 @@ The three 390×844 baselines: [panel](docs/screenshots/mobile/panel.png) ·
 | `global_todo_add` | Record an item — description, attachments, steps, tags, priority, due time. **An agent record without a `dueAt` waits in the inbox** (see “The capture gate”) |
 | `global_todo_note` | Append a progress note — where you are, what blocks you, who must decide |
 | `global_todo_capture` | **Record a batch**: for 「抓一下待办」 or a turn that produced several follow-ups; each entry is validated on its own, entries scoring below `captureMinWeight` are reported as skipped with their weight, and entries without a deadline wait in the inbox |
-| `global_todo_list` | Query by state, tag or text; every row carries its creation time |
+| `global_todo_list` | Query by state, tag or text; every row carries its creation time. Pass `status: "inbox"` to list records waiting in the inbox for confirmation (they are not mixed into the default list). |
 | `global_todo_get` | Read one item in full, including attachments and the last hand-off |
 | `global_todo_update` | Change any field of one item, including `status` (`archived` archives without deleting); `""` clears, `[]` empties |
 | `global_todo_link` | Attach or detach documents and addresses |

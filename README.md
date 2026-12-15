@@ -334,7 +334,7 @@ dsh plugin --profile <profile> remove dsh-global-todo
 | `global_todo_add` | 登记一条：描述、附件、步骤、标签、优先级、截止时间；同时记下「在哪个工作目录、哪个会话里写的」。**没有 `dueAt` 的 Agent 记录会先进收件箱**（见「自动记录的门槛」） |
 | `global_todo_note` | 追加一条**进展记录**（做到哪了、卡在哪、需要谁做什么）；不改写你的描述 |
 | `global_todo_capture` | **一次登记多条**（批量抓取）：用户说「抓一下待办」，或你一轮里发现好几件要跟进的；逐条校验，坏的那条只跳过它自己。同样：没有日期的条目进收件箱 |
-| `global_todo_list` | 按状态/标签/关键词查询，每条都带上加入时间 |
+| `global_todo_list` | 按状态/标签/关键词查询，每条都带上加入时间；传 `status: "inbox"` 可列出收件箱中等待用户确认的条目（不混入默认清单） |
 | `global_todo_get` | 读一条的全文，含附件与最近一次派发 |
 | `global_todo_update` | 改任意字段，包括 `status`（`archived` 归档而不删除）；`""` 清空，`[]` 清空列表 |
 | `global_todo_link` | 挂上或摘掉文档与地址 |
