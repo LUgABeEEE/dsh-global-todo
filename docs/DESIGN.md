@@ -1242,6 +1242,15 @@ person between projects, so the file is global and the panel groups nothing by d
 
 ## Compatibility
 
+- **The default model carries an effort since 0.3.** `agentDefaultModel.currentSelection()` returns
+  `{ provider, model, reasoningEffort? }` and `AgentOptions` takes `reasoningEffort` and `maxTokens`;
+  `lib/dispatch.js` forwards the whole selection (`modelSelection`), because provider/model alone
+  silently drops the configured effort on every dispatched session. A bound session resumed with a
+  recorded choice keeps it — DSH 0.3 restores recorded selections before `agentOptions`.
+- **The sidebar count rides an optional slot.** `sidebar.panellist.trailing` exists in 0.3 only; the
+  client registers into it through `slots.inject`, whose callback never fires on 0.2.x. The badge
+  shares counts with the panel (module-level store) and refreshes from `/health` while the panel is
+  closed.
 - **The application root moved once already.** Cordis 4.1 (`0.2.x`) set `ctx.root = self`; Cordis 4.2
   (`0.3.x`) keeps it behind `Symbol.for('cordis.root')` and removed the property — and on 4.2 reading
   an uninjected property *throws* (`cannot get property "root" without inject`,

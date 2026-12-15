@@ -1,3 +1,30 @@
+## [0.23.9] — 2026-12-15
+
+- **0.3.0 上 `/health`、`/list`、`/export` 不再一律 401**（DSH 0.3 适配审计的 P0）。
+  0.3.0 给 `WebRoute` 加了 `auth` 且**缺省 = `required`**：没有 Peer 的请求在 handler 之前就被拒。
+  这个插件的准入一直由自己那道 fence 决定 —— 它认证浏览器，并**有意放行无凭据的本机进程**
+  （Host 自己的 `post-restart-verify`、09:45 的投递链、todo router 都是这样调用的）。
+  0.3.0-rc.1 上实测三处全 401，等于把 Host 自带的工具锁在门外。
+  - 现在每条路由声明 `auth: 'anonymous'`：**只**取消 cookie 要求，别的都不取消 ——
+    Host/Origin 白名单仍在 `authorize` 之前执行，fence 仍拒绝过期 token 的浏览器、跨站与非本机请求。
+    等于回到 0.2.x 的契约，没有放宽。0.2.x 不读这个字段，同一份构建两版都能跑。
+  - 回归测试对**路由表整体**断言，而不是逐条：漏一条在进程内看不出来，只在下次升级 Host 时致命。
+  - 灰度复验（0.3.0-rc.1，无任何豁免）：三处 401 → 200，`/health` 按生产巡检口径报 11 个工具齐全、
+    `missing=[]`、`metrics` 为对象。
+- GitHub Packages 镜像的存在性检查改为显式 `--registry`：runner 上的默认 registry 仍是 npmjs，
+  原写法查不到带作用域的包名，重跑时跳过分支失效、直接撞 `E409 Cannot publish over existing version`。
+
+- **派发带上宿主默认模型的完整设置（含 `reasoningEffort`）** —— 配合 DSH 0.3 与新默认模型。
+  0.3 的 `agentDefaultModel.currentSelection()` 返回 `{ provider, model, reasoningEffort? }`，本机把
+  `opencode-pool/deepseek-v4.1-flash` 的 effort 设为 `high`，而 `AgentOptions` 也接收它（以及可选的
+  `maxTokens`）。`lib/dispatch.js` 原来只取 provider/model：新建会话、以及没有记录模型选择的恢复会话
+  会落到适配器的默认档，用户为这个新模型配的 `high` 被静默丢掉。现在整份选择原样透传；回归测试断言
+  `agents.create` 与 `agents.resume` 收到的 `agentOptions`。
+- **侧栏入口显示未完成条数**（用 DSH 0.3 新增的 `sidebar.panellist.trailing` 槽）。
+  面板每次加载列表都会把计数广播给徽标；面板关着时徽标自己从 `/health` 刷新（60 秒一次，回到前台时
+  也刷新一次）。数字是 `open + doing`，有逾期时用警告色、悬停说明里带上逾期数；没有未完成时不显示。
+  0.2.x 没有这个槽，`slots.inject` 的回调不会触发 —— 旧宿主完全不受影响。
+
 ## [0.23.8] — 2026-12-13
 
 - **修好 DSH 0.3（Cordis 4.2）上 `/health` 与派发全部 500**（issue #42，报告人 iamjager416，Windows）。

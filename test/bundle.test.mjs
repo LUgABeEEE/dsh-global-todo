@@ -367,6 +367,43 @@ test('apply registers the dictionary, the stylesheet and both slots', () => {
   assert.equal(sidebar.options.label(), '待办')
 })
 
+test('the sidebar entry carries the unfinished count through the 0.3 trailing slot', async () => {
+  // DSH 0.3 added `sidebar.panellist.trailing`, an inline count beside a panel entry. The
+  // badge reads /health while the panel is closed and renders the number (warning colour when
+  // something is overdue). The slot itself is optional: a 0.2.x host never calls the inject
+  // callback, so the test only checks that the registration exists and renders.
+  const runtime = createRuntime()
+  const { registered } = mountPlugin(runtime.React)
+  const sidebar = registered.get('sidebar.panellist')
+  const trailing = registered.get('sidebar.panellist.trailing')
+  assert.ok(trailing !== undefined, 'the trailing count must be registered')
+  assert.equal(trailing.options.id, sidebar.options.id, 'same id as the sidebar entry, or it attaches to nothing')
+
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async () => ({
+    status: 200,
+    json: async () => ({ ok: true, data: { counts: { open: 2, doing: 1, overdue: 1 } } }),
+  })
+  const disposers = []
+  const t = (key, params) => `${key}:${params?.n ?? ''}:${params?.overdue ?? ''}`
+  try {
+    const first = runtime.mount(trailing.component, { t, wide: true, active: false })
+    for (const effect of first.effects) {
+      const dispose = effect()
+      if (typeof dispose === 'function') disposers.push(dispose)
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const second = runtime.mount(trailing.component, { t, wide: true, active: false })
+    assert.match(textsOf(second.tree).join(' '), /^3$/, 'open + doing is the number shown')
+    const badge = firstWithProp(second.tree, 'title')
+    assert.match(badge.props.title, /nav\.countOverdue:3:1/, 'the hover sentence names the overdue part')
+    assert.equal(badge.props['data-overdue'], '1')
+  } finally {
+    for (const dispose of disposers) dispose()
+    globalThis.fetch = originalFetch
+  }
+})
+
 test('the main panel mounts and runs its effects against method-only services', () => {
   // Regression: `ctx.locale.subscribe` touches `this.listeners`, so extracting
   // it into a local variable threw inside an effect. The shell retires a

@@ -42,8 +42,10 @@ function makeAgents() {
     resumeFails: false,
     /** Sessions that exist in persistence; resuming anything else fails, as it does live. */
     known: new Set(['session-dormant', 'session-workspace', 'session-live', 'session-origin', 'session-chosen']),
+    resumeOptions: [],
     async resume(options) {
       this.resumed.push(options.resumeSessionId)
+      this.resumeOptions.push(options)
       if (this.resumeFails) throw new Error('persistence unavailable')
       if (this.known !== undefined && this.known.has(options.resumeSessionId) === false) {
         throw new Error(`session "${options.resumeSessionId}" not found`)
@@ -1011,6 +1013,38 @@ test('the current mode targets an explicit session id', async () => {
         return true
       },
     )
+  } finally {
+    await env.cleanup()
+  }
+})
+
+test('the default model selection is forwarded whole, reasoning effort included', async () => {
+  // DSH 0.3's agentDefaultModel.currentSelection() returns { provider, model, reasoningEffort? };
+  // this deployment sets opencode-pool/deepseek-v4.1-flash to effort high. Passing only
+  // provider/model would silently run a dispatched session at the adapter's default instead
+  // of the effort the user configured for the new model.
+  const agents = makeAgents()
+  const defaults = {
+    currentSelection: () => ({ provider: 'opencode-pool', model: 'deepseek-v4.1-flash', reasoningEffort: 'high' }),
+  }
+  const env = await harness({ dispatchDir: '/home/me/projects/demo' }, { agents, defaults })
+  try {
+    const todo = await env.service.create({ title: '按新模型派发' })
+    await env.dispatcher.dispatch(todo.id, { mode: 'new' })
+    assert.deepEqual(agents.created[0].agentOptions, {
+      provider: 'opencode-pool',
+      model: 'deepseek-v4.1-flash',
+      reasoningEffort: 'high',
+    })
+
+    // The resume fallback carries the same selection for a session with no recorded choice;
+    // DSH 0.3 keeps a session's recorded choice regardless of what agentOptions says here.
+    await env.dispatcher.dispatch(todo.id, { mode: 'current', sessionId: 'session-dormant', authoritative: true })
+    assert.deepEqual(agents.resumeOptions.at(-1).agentOptions, {
+      provider: 'opencode-pool',
+      model: 'deepseek-v4.1-flash',
+      reasoningEffort: 'high',
+    })
   } finally {
     await env.cleanup()
   }
