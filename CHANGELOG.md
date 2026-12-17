@@ -1,3 +1,18 @@
+## [0.23.10] — 2026-12-17
+
+- **`global_todo_list` 能读收件箱了；失败的筛选不再撞宿主输出校验**（issue #49，报告人 zifangsky，PR #50）。
+  `status` 枚举新增 `inbox`：工具层把它翻译成 `active + tag=inbox`（收件箱是位置不是状态，服务层语义
+  不变）；同时带 `tag` 时取交集；`counts.inbox` 仍是整个收件箱的数字。默认列表与 `all` 仍不混入收件箱
+  记录。输出 schema 改成和其它工具一致的 `{ ok, reason, error }`——非法 `status` 返回可读的工具值，
+  不再是宿主输出校验失败。
+- **面板里的全宽输入框不再溢出**（PR #47，贡献者 qqGit-0528）：`.gt-textarea` 改用
+  `box-sizing: border-box`，并把补回的 16px 加进各个 min-height（新表单 64→80、步骤 76→92、
+  手机 96→112），新增一条样式回归断言。
+- **CI 覆盖面补齐**：verify 矩阵从 3 格扩到 6 格（Linux / Windows / macOS × Node 22.19.0 / 24.x），
+  每一步多跑 `check:render`、`check:matrix`、`market:check`；另加一个时区矩阵 job
+  （UTC / America/Los_Angeles / Asia/Shanghai / Pacific/Kiritimati），把「断言不写死 +08 日历日」
+  这条约定真正放进 CI。
+
 ## [0.23.9] — 2026-12-15
 
 - **0.3.0 上 `/health`、`/list`、`/export` 不再一律 401**（DSH 0.3 适配审计的 P0）。
