@@ -9,6 +9,12 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request makes the previous run's answer obsolete. On main every
+# push still gets its own run: the required checks read that history.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   verify:
     name: verify (node ${{ matrix.node }} on ${{ matrix.os }})
@@ -16,15 +22,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Windows is not a courtesy matrix entry: the atomic write, the rename retry and
-        # the path rules all behave differently there, and issue #2 shipped for months
-        # because only Linux was ever exercised.
-        os: [ubuntu-latest, windows-latest]
+        # Every supported operating system against every supported runtime: Windows is not
+        # a courtesy entry (the atomic write, the rename retry and the path rules all differ
+        # there — issue #2 shipped for months because only Linux was exercised), and macOS is
+        # where most of the desktop users read GitHub (issue #14 was reported on macOS).
+        os: [ubuntu-latest, windows-latest, macos-latest]
         node: ['22.19.0', '24.x']
-        exclude:
-          # One Windows node is enough; the platform, not the runtime, is what varies.
-          - os: windows-latest
-            node: '24.x'
     steps:
       - uses: actions/checkout@v7
 
@@ -41,6 +44,10 @@ jobs:
       - name: Static checks
         run: npm run check
 
+      # `verify` runs this too; CI keeps the steps separate so a red mark names the phase.
+      - name: Render check
+        run: npm run check:render
+
       - name: Tests
         run: npm test
         # A file watcher can hold a handle on Windows for a moment; the tests write in
@@ -52,9 +59,41 @@ jobs:
       - name: Contracts
         run: npm run check:contracts
 
+      # engines.dsh is the one version fact a Host acts on (a miss skips the whole bundle).
+      # Without a dsh on PATH this checks the manifest/bundle/schema contracts and skips
+      # only the live comparison.
+      - name: Compatibility matrix
+        run: npm run check:matrix
+
+      - name: Market index
+        run: npm run market:check
+
       - name: Package shape
         run: npm pack --dry-run
 
       - name: Windows-only smoke (real filesystem)
         if: runner.os == 'Windows'
         run: node tools/windows-check.mjs
+
+  timezones:
+    # The suite is written so no assertion hard-codes a +08 calendar day; CI runs in UTC,
+    # and this job proves the other extreme zones agree (Kiritimati is UTC+14, Los Angeles
+    # UTC-8): a local-day assertion that passes at UTC and fails past midnight is caught here.
+    name: timezones (${{ matrix.tz }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tz: [UTC, America/Los_Angeles, Asia/Shanghai, Pacific/Kiritimati]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.x'
+          package-manager-cache: false
+
+      - name: Tests under ${{ matrix.tz }}
+        env:
+          TZ: ${{ matrix.tz }}
+        run: npm test
