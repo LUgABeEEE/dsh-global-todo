@@ -70,9 +70,11 @@ pushes one tree as a single new commit, so the two histories are unrelated and c
 
 **The public default branch has been protected since 2026-11-08** (rulesets `protect-default-branch`
 and `require-ci`): direct pushes are refused with `push declined due to repository rule violations`,
-and the three `verify` jobs must pass before anything can land. The transplant therefore goes
-through a branch and a squash-merged PR — a push to `main` is no longer an option, and that is why
-the shape below differs from older releases:
+and **ten required checks** must pass before anything can land — the six `verify` jobs (ubuntu /
+windows / macOS × Node 22.19.0 / 24.x) and the four `timezones` jobs (UTC / America/Los_Angeles /
+Asia/Shanghai / Pacific/Kiritimati). The transplant therefore goes through a branch and a
+squash-merged PR — a push to `main` is no longer an option, and that is why the shape below
+differs from older releases:
 
 ```sh
 # build the transplanted commit exactly as before (one tree, one parent = current public main)
@@ -82,7 +84,7 @@ test -n "$NEW" || { echo "empty sha, refusing"; exit 1; }
 git push pub "$NEW:refs/heads/release/X.Y.Z"        # a branch, not main
 ~/.local/bin/gh pr create --repo LUgABeEEE/dsh-global-todo \
   --base main --head release/X.Y.Z --title "release: X.Y.Z — <one line>" --body-file /tmp/pr-body.md
-~/.local/bin/gh pr checks <n> --repo LUgABeEEE/dsh-global-todo      # three verify jobs
+~/.local/bin/gh pr checks <n> --repo LUgABeEEE/dsh-global-todo      # six verify + four timezone jobs
 ~/.local/bin/gh pr merge <n> --squash --delete-branch \
   --subject "release: X.Y.Z — <one line>"
 ```
