@@ -123,6 +123,52 @@ test('list defaults to unfinished work and reports the counts', async () => {
   }
 })
 
+test('list opens the inbox view without mixing it into the default list', async () => {
+  const env = await harness()
+  try {
+    const undated = await env.invoke('global_todo_add', { title: '等确认的', tags: ['工作'] })
+    await env.invoke('global_todo_add', { title: '另一条待确认', tags: ['生活'] })
+    await env.invoke('global_todo_add', { title: '已在清单', dueAt: '2099-01-01T10:00' })
+    await env.service.create({ title: '人手加的' }, { by: 'human' })
+    assert.equal(undated.value.todo.inbox, true)
+
+    const board = await env.invoke('global_todo_list', {})
+    assert.equal(board.value.ok, true)
+    assert.deepEqual(board.value.todos.map((todo) => todo.title).sort(), ['已在清单', '人手加的'].sort())
+    assert.equal(board.value.counts.inbox, 2)
+
+    const status = env.byName.get('global_todo_list').parameters.properties.status
+    assert.ok(status.enum.includes('inbox'), 'the model has to be able to ask for the inbox')
+    const inbox = await env.invoke('global_todo_list', { status: 'inbox' })
+    assert.equal(inbox.value.ok, true)
+    assert.deepEqual(inbox.value.todos.map((todo) => todo.title).sort(), ['另一条待确认', '等确认的'].sort())
+    assert.ok(inbox.value.todos.every((todo) => todo.inbox === true))
+    assert.match(inbox.rendered[0].text, /等确认的/)
+    assert.doesNotMatch(inbox.rendered[0].text, /已在清单/)
+    assert.equal(inbox.value.counts.inbox, 2)
+
+    // A second tag narrows the inbox; it must not silently replace the inbox predicate.
+    const narrowed = await env.invoke('global_todo_list', { status: 'inbox', tag: '工作' })
+    assert.deepEqual(narrowed.value.todos.map((todo) => todo.title), ['等确认的'])
+    assert.equal(narrowed.value.counts.inbox, 2, 'the tab count stays the whole inbox')
+  } finally {
+    await env.cleanup()
+  }
+})
+
+test('a rejected list comes back as an ordinary tool value, not an invalid output', async () => {
+  const env = await harness()
+  try {
+    const bad = await env.invoke('global_todo_list', { status: 'nonsense' })
+    assert.equal(bad.value.ok, false)
+    assert.equal(bad.value.reason, 'invalid-status')
+    assert.match(bad.rendered[0].text, /^没查到：/)
+    assert.match(bad.rendered[0].text, /筛选条件只能是/)
+  } finally {
+    await env.cleanup()
+  }
+})
+
 test('get renders the full record including attachments and dispatch history', async () => {
   const env = await harness()
   try {
