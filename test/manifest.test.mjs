@@ -101,7 +101,7 @@ test('the floors npm enforces are the ones the docs promise', async () => {
     assert.ok(text.includes(version), `${doc} does not state the Node floor ${version}`)
     assert.ok(text.includes(manifest.engines.dsh), `${doc} does not quote the DSH range ${manifest.engines.dsh}`)
   }
-  assert.equal(manifest.license, 'MIT')
+  assert.equal(manifest.license, 'SEE LICENSE IN LICENSE')
 })
 
 test('both locale files describe the plugin for the plugins page', async () => {
@@ -122,6 +122,6 @@ test('the scripts a contributor needs are declared', () => {
 
 test('the license file is the one the manifest claims', async () => {
   const license = await read('LICENSE')
-  assert.match(license, /^MIT License/)
-  assert.match(license, /THE SOFTWARE IS PROVIDED "AS IS"/)
+  assert.match(license, /^MIT \+ NO CLAUDE License \(MITNC-1\.0\)/)
+  assert.match(license, /THE WORK IS PROVIDED "AS IS"/)
 })

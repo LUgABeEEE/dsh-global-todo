@@ -58,7 +58,7 @@ Node 22.19 or newer is all you need.
 
 ## Licensing of contributions
 
-The plugin is [MIT](LICENSE)-licensed, and contributions arrive under the same terms — no CLA, no
+The plugin is [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)-licensed, and contributions arrive under the same terms — no CLA, no
 copyright assignment. Opening a pull request is the agreement. If that is not something you can do
 (an employer owns your work, say), say so in the PR before writing much code and we will work out
 the shape of the contribution first.
