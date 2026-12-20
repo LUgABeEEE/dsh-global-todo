@@ -522,6 +522,93 @@ test('expanding a row renders its details without an unbound identifier', async 
   }
 })
 
+test('opening the menu on a finished card lifts the card above the cards after it', async () => {
+  // Issue #56: a finished card carries opacity: .72, which makes it its own stacking context.
+  // The menu's z-index (3) only orders it inside that card, so the next card (same stacking
+  // level, later in DOM) paints over the lower half of the menu. The menu reports its open
+  // state and the card lifts itself with data-menu-open while the menu is open.
+  const runtime = createRuntime()
+  const { registered } = mountPlugin(runtime.React)
+  const panel = registered.get('main').component
+  const now = Date.now()
+  const doneCard = (title) => ({
+    ...createTodo({ title }, { now }),
+    status: 'done',
+    doneAt: now,
+    review: { pending: true, at: now, by: 'agent' },
+  })
+  const todos = [doneCard('第一条已完成'), doneCard('第二条已完成')]
+
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async () => ({
+    status: 200,
+    json: async () => ({
+      ok: true,
+      data: {
+        todos,
+        matched: 2,
+        counts: { total: 2, open: 0, doing: 0, done: 2, cancelled: 0, archived: 0, overdue: 0, inbox: 0, someday: 0, stale: 0, review: 2 },
+      },
+    }),
+  })
+  const disposers = []
+  const runEffects = (mounted) => {
+    for (const effect of mounted.effects) {
+      const dispose = effect()
+      if (typeof dispose === 'function') disposers.push(dispose)
+    }
+  }
+  const cardsOf = (tree) => {
+    const found = []
+    const walk = (node) => {
+      if (node === null || node === undefined || typeof node !== 'object') return
+      if (Array.isArray(node)) {
+        node.forEach(walk)
+        return
+      }
+      if (node.props?.className === 'gt-item') {
+        found.push(node)
+        return
+      }
+      walk(node.children)
+    }
+    walk(tree)
+    return found
+  }
+  try {
+    // The stylesheet lifts the card itself; a rule only on .gt-menu could not escape the context.
+    const rule = source.match(/^\.gt-item\[data-menu-open="1"\]\s*\{([^}]*)\}/m)?.[1] ?? ''
+    assert.match(rule, /z-index:\s*[1-9]\d*/, 'an open menu lifts its card')
+
+    // 1. load (initialFilter all so finished cards are on screen).
+    runEffects(runtime.mount(panel, { initialFilter: 'all' }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const loaded = runtime.mount(panel, { initialFilter: 'all' })
+    const loadedCards = cardsOf(loaded.tree)
+    assert.equal(loadedCards.length, 2, 'both finished cards render')
+    assert.ok(loadedCards.every((card) => card.props['data-menu-open'] === '0'), 'closed by default')
+
+    // 2. press the first card's kebab: its card lifts, the second stays put.
+    const kebab = firstWithProp(loadedCards[0], 'aria-haspopup')
+    assert.ok(kebab !== undefined, 'the card has a menu button')
+    kebab.props.onClick()
+    const opened = runtime.mount(panel, { initialFilter: 'all' })
+    const openedCards = cardsOf(opened.tree)
+    assert.equal(openedCards[0].props['data-menu-open'], '1', 'the card with the open menu is lifted')
+    assert.match(textsOf(openedCards[0]).join(' '), /详情/, 'the menu is rendered')
+
+    // Pressing the kebab again puts the card back. (The fake runtime keeps one hook store per
+    // component type, not per instance, so both cards share this state here; real React keeps
+    // one per card — the assertion above is the wiring this test exists for.)
+    firstWithProp(openedCards[0], 'aria-haspopup').props.onClick()
+    const closed = runtime.mount(panel, { initialFilter: 'all' })
+    assert.equal(cardsOf(closed.tree)[0].props['data-menu-open'], '0', 'closing the menu releases the card')
+  } finally {
+    for (const dispose of disposers) dispose()
+    globalThis.fetch = originalFetch
+  }
+})
+
 test('the list views say where the records they do not count went', async () => {
   // Issue #33: 「全部」 counts the list, and the inbox and Later are outside it by design — so a
   // person reading 28 with 32 in the file has to be told which four are missing. The chips above
