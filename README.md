@@ -3,6 +3,7 @@
 [![npm](https://img.shields.io/npm/v/dsh-global-todo?label=npm&color=cb3837)](https://www.npmjs.com/package/dsh-global-todo)
 [![listed on dsh.works](https://img.shields.io/badge/listed_on-dsh.works-00c2e9?labelColor=0d0d0d)](https://dsh.works/awesome-dsh-plugins/)
 [![dsh-xray 能力卡片](https://img.shields.io/endpoint?url=https%3A%2F%2Funstone.github.io%2Fdsh-xray%2Fbadge%2FLUgABeEEE__dsh-global-todo.json)](https://unstone.github.io/dsh-xray/p/LUgABeEEE__dsh-global-todo.html)
+[![declauded](https://raw.githubusercontent.com/delip/declauded/main/declauded.svg)](https://github.com/delip/declauded)
 
 # dsh-global-todo · 全局待办
 
