@@ -92,7 +92,9 @@ assert.equal(satisfies("0.2.1-rc.5", ">=0.2.0-rc.1 <0.3.0"), true)
 assert.equal(satisfies("0.3.0", ">=0.2.0-rc.1 <0.3.0"), false)
 assert.equal(satisfies("0.2.0-rc.1", ">=0.2.0-rc.1"), true)
 assert.equal(satisfies("0.2.0-alpha.5", ">=0.2.0-rc.1"), false)
-assert.equal(satisfies("0.4.0", ">=0.2.0-rc.1 <0.4.0"), false)
+assert.equal(satisfies("0.4.0-rc.1", ">=0.2.0-rc.1 <0.5.0-0"), true)
+assert.equal(satisfies("0.4.0", ">=0.2.0-rc.1 <0.5.0-0"), true)
+assert.equal(satisfies("0.5.0", ">=0.2.0-rc.1 <0.5.0-0"), false)
 
 let runtime = ""
 try {

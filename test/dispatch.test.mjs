@@ -680,6 +680,50 @@ test('a workspace the user names wins over the inherited one', async () => {
   }
 })
 
+test('a DSH 0.4 workspace resolves its directory through the environment table', async () => {
+  const agents = makeAgents()
+  const attachments = []
+  // From DSH 0.4 on, a Workspace has no `path`; its directories live in the registry's
+  // environment table and `defaultEnvironmentId` names the one its Sessions start in.
+  const workspace = {
+    id: 'ws-v3',
+    defaultEnvironmentId: 'env-v3',
+    title: 'v3',
+    sessionIds: ['session-origin'],
+    attachSession: async (sessionId) => {
+      attachments.push({ workspaceId: 'ws-v3', id: sessionId })
+    },
+  }
+  const env = await harness(
+    {},
+    {
+      agents,
+      registry: {
+        list: () => [workspace],
+        get: (id) => (id === workspace.id ? workspace : undefined),
+        environments: { mainDirectory: (id) => (id === 'env-v3' ? '/ws/v3' : undefined) },
+        resolveByPath: async () => undefined,
+        create: async () => {
+          throw new Error('按目录新建不该被走到：来源会话已经指明了工作区')
+        },
+      },
+    },
+  )
+  try {
+    const todo = await env.service.create(
+      { title: 'A' },
+      { by: 'agent', origin: { dir: '/ws/v3', sessionId: 'session-origin' } },
+    )
+    const result = await env.dispatcher.dispatch(todo.id, { mode: 'new' })
+    assert.equal(result.workspace, 'ws-v3')
+    assert.equal(result.placed, 'origin')
+    assert.equal(agents.created[0].meta.cwd, '/ws/v3', 'cwd follows defaultEnvironmentId')
+    assert.deepEqual(attachments, [{ workspaceId: 'ws-v3', id: result.sessionId }])
+  } finally {
+    await env.cleanup()
+  }
+})
+
 test('capturing from a conversation that is not running resumes it', async () => {
   const agents = makeAgents()
   const env = await harness({}, { agents }, { getRecentSession: () => 'session-here' })
