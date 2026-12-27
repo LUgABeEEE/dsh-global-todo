@@ -1,3 +1,12 @@
+## [0.23.12] — 2026-12-27
+
+- **DSH 0.4.0-rc.1 上派发新会话不再因为找不到工作目录而失败**：0.4 的 Workspace 不再有 `path`，
+  目录改由 `defaultEnvironmentId` + registry 的 `environments.mainDirectory()` 给出。`spawnSession`
+  先读旧的 `path`，取不到再走环境表，0.3 与 0.4 都能定位工作区。回归测试：v3 形状的工作区（无 `path`）
+  派发后 `meta.cwd` 取自环境表。
+- **`engines.dsh` 从 `<0.4.0` 放宽到 `<0.5.0-0`**：0.4.0-rc.1 在其内，0.2 / 0.3 继续兼容；
+  README 与 QUICKSTART 同步。0.4.0-rc.1 的实测留给灰度环境。
+
 ## [0.23.11] — 2026-12-20
 
 - **已完成卡片的「更多操作」菜单不再被下一张卡片盖住**（issue #56，报告人 0504jun，Windows / Desktop）。
