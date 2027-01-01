@@ -200,8 +200,10 @@ What each file shows, and when it is regenerated, is indexed in
   `ctx.root` no longer exists; since 0.23.8 the root is read through `Symbol.for('cordis.root')`,
   with a regression test that throws like Cordis 4.2 does. 0.3 GA is not measured yet. DSH 0.4's
   Workspace no longer exposes `path`; since 0.23.12 the directory comes from `defaultEnvironmentId` +
-  `environments.mainDirectory()`, with the 0.3 `path` still read (checked statically against 0.4.0-rc.1;
-  watch the grey run).
+  `environments.mainDirectory()`, with the 0.3 `path` still read. **0.4.0-rc.2** was measured for plugin
+  loading, `/health`, the live check, the routes and the panel; since 0.23.13 the route fence uses the
+  Host's `connection.admit()` (the removed `requestRejection()` had let a trusted-LAN request without
+  browser credentials answer 200), keeping the old method only for Hosts before 0.2.2.
   `engines.dsh` is `>=0.2.0-rc.1 <0.5.0-0`, and a Host outside it skips the bundle instead of warning)
 - Node.js `>= 22.19.0` (the Web profile's own requirement)
 - A **Web** client: the panel is served by the Host's web server. Headless / ACP / SDK keep the

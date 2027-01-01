@@ -174,7 +174,9 @@ HTML（不依赖宿主、零依赖），再以 1280×720 拍进 `docs/screenshot
   **0.3.0-rc.1**（Cordis 4.2）上 `/health` 与派发曾因 `ctx.root` 被移除而 500，0.23.8 起改从
   `Symbol.for('cordis.root')` 取根上下文并带回归测试；0.3 的正式版尚未实测。0.4 的 Workspace 不再有
   `path`，0.23.12 起工作区目录改从 `defaultEnvironmentId` + `environments.mainDirectory()` 解析，0.3 的
-  `path` 仍兼容（0.4.0-rc.1 静态核对，灰度实测前请留意）。
+  `path` 仍兼容。**0.4.0-rc.2** 上实测了插件加载、`/health`、live check、路由与面板；0.23.13 起路由
+  围栏改用宿主的 `connection.admit()`（0.4 上旧的 `requestRejection()` 已不存在，曾让不带凭据的
+  受信任局域网请求直接 200），旧接口仅留给 0.2.2 之前的宿主。
   `engines.dsh` 是 `>=0.2.0-rc.1 <0.5.0-0`，区间外的宿主会**整层跳过**这个 bundle，不是警告）
 - Node.js `>= 22.19.0`（Web profile 本身的要求）
 - **Web 客户端**：面板由宿主的 web server 提供。headless / ACP / SDK 只有 Agent 工具、没有面板；

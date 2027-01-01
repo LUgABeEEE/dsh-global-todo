@@ -428,6 +428,119 @@ test('a fence that throws fails closed', async () => {
   }
 })
 
+test('DSH 0.4 connection.admit is consulted, so a credential-less LAN request is refused', async () => {
+  // The incident this pins: DSH 0.2.2-rc.2 replaced
+  // `requestRejection() → status | undefined` with `admit() → { peer } | { rejection }`.
+  // Reading only the retired method turned its absence into "no objection", so a
+  // trusted-LAN request that carried no cookie and no Origin reached the handler
+  // with a 200 on DSH 0.4.0-rc.2.
+  const seen = []
+  const env = await harness({
+    connection: {
+      admit(request) {
+        seen.push(request.url)
+        if (request.headers.cookie === 'dsh=stale') return { rejection: 401 }
+        if (request.headers.cookie === 'dsh=good') return { peer: { principal: { kind: 'owner' } } }
+        return request.headers.host === '198.51.100.7:3080' ? { peer: { principal: { kind: 'owner' } } } : { rejection: 401 }
+      },
+    },
+  })
+  const lan = (headers) =>
+    makeReq({ url: `${ROUTE_BASE}/list`, address: '192.168.1.50', headers: { host: '192.168.1.10:3080', ...headers } })
+  const local = (headers) => makeReq({ url: `${ROUTE_BASE}/list`, address: '127.0.0.1', headers })
+  try {
+    const noCookie = await env.call('/list', lan({}))
+    assert.equal(noCookie.statusCode, 401, 'a trusted LAN address without browser credentials must not be admitted')
+    assert.equal(noCookie.json().reason, 'forbidden')
+
+    const staleCookie = await env.call('/list', lan({ cookie: 'dsh=stale' }))
+    assert.equal(staleCookie.statusCode, 401, 'a stale browser token is the fence 401')
+
+    const browser = await env.call('/list', lan({ cookie: 'dsh=good' }))
+    assert.equal(browser.statusCode, 200, 'a browser the Host admitted is served')
+
+    // The local-script carve-out survives the migration: the Host's own tooling
+    // attaches no cookie and no Origin, and the Host's fence answers 401 for it.
+    const script = await env.call('/list', local({ host: '127.0.0.1:3080' }))
+    assert.equal(script.statusCode, 200, 'a credential-less local script is still admitted by the loopback rule')
+
+    const localBrowser = await env.call('/list', local({ host: '127.0.0.1:3080', cookie: 'dsh=stale' }))
+    assert.equal(localBrowser.statusCode, 401, 'a local browser still goes through the fence')
+
+    const localOrigin = await env.call('/list', local({ host: '127.0.0.1:3080', origin: 'http://127.0.0.1:3080' }))
+    assert.equal(localOrigin.statusCode, 401, 'an Origin means a browser too')
+
+    const crossSite = await env.call('/list', local({ host: '127.0.0.1:3080', 'sec-fetch-site': 'cross-site' }))
+    assert.equal(crossSite.statusCode, 401, 'cross-site never counts as local')
+
+    assert.equal(seen.length, 7, 'every request must be decided by admit(), never skipped')
+  } finally {
+    await env.cleanup()
+  }
+})
+
+test('admit() rejections are honoured verbatim and a malformed admission fails closed', async () => {
+  const warnings = []
+  const remote = () =>
+    makeReq({
+      url: `${ROUTE_BASE}/list`,
+      address: '192.168.1.50',
+      headers: { host: '192.168.1.10:3080', cookie: 'dsh=good' },
+    })
+  const make = (connection) =>
+    harness({ connection, logger: { warn: (...args) => warnings.push(args.join(' ')) } })
+
+  const unavailable = await make({ admit: () => ({ rejection: 503 }) })
+  try {
+    const response = await unavailable.call('/list', remote())
+    assert.equal(response.statusCode, 503, 'authentication unavailability is passed through')
+  } finally {
+    await unavailable.cleanup()
+  }
+
+  const untrusted = await make({ admit: () => ({ rejection: 403 }) })
+  try {
+    const response = await untrusted.call('/list', remote())
+    assert.equal(response.statusCode, 403)
+  } finally {
+    await untrusted.cleanup()
+  }
+
+  // A current service is preferred over the legacy method when both appear.
+  const both = await make({ admit: () => ({ peer: {} }), requestRejection: () => 403 })
+  try {
+    const response = await both.call('/list', remote())
+    assert.equal(response.statusCode, 200, 'admit() is the current contract and wins over requestRejection()')
+  } finally {
+    await both.cleanup()
+  }
+
+  // Absent, malformed and throwing verdicts must never read as approval, not even
+  // for a local script.
+  for (const connection of [
+    {},
+    { admit: () => undefined },
+    { admit: () => ({ peer: null }) },
+    { admit: () => ({ rejection: 'yes' }) },
+    {
+      admit() {
+        throw new Error('boom')
+      },
+    },
+  ]) {
+    const env = await make(connection)
+    try {
+      const foreign = await env.call('/list', remote())
+      assert.equal(foreign.statusCode, 403, `a fence that cannot answer fails closed (${JSON.stringify(connection)})`)
+      const script = await env.call('/list', makeReq({ url: `${ROUTE_BASE}/list` }))
+      assert.equal(script.statusCode, 403, 'the local-script carve-out never rescues a broken fence')
+    } finally {
+      await env.cleanup()
+    }
+  }
+  assert.ok(warnings.length >= 10, 'every failed fence decision is reported')
+})
+
 test('link accepts additions and removals in one call', async () => {
   const env = await harness()
   try {
