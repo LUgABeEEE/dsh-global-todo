@@ -1,3 +1,14 @@
+## [0.23.13] — 2027-01-01
+
+- **DSH 0.4.0-rc.2 上路由围栏改用宿主的 `connection.admit()`**：DSH 0.2.2-rc.2 起移除了
+  `requestRejection()`，换成 `admit(request) → { peer } | { rejection }`；插件此前只调用旧方法，
+  宿主上旧方法缺失被当成「没有反对」，于是**受信任局域网里不带 cookie 和 Origin 的请求直接拿到
+  200**（0.4.0-rc.2 上实测确认）。现在优先用 `admit()`：`{ rejection }` 的状态 401 / 403 / 503 原样
+  返回，`{ peer }` 放行；旧宿主仍回退到 `requestRejection()`；返回形状不认识或抛错一律 403，
+  且本机无凭据脚本的豁免不会救回一个坏围栏。回归测试覆盖 0.4 形状的 `admit`（无凭据局域网 401、
+  有效 Peer 200、503 等），以及旧接口兼容和坏返回 fail-closed。
+- **README / QUICKSTART 更新 0.4.0-rc.2 的实测记录**（插件加载、`/health`、live check、面板）。
+
 ## [0.23.12] — 2026-12-27
 
 - **DSH 0.4.0-rc.1 上派发新会话不再因为找不到工作目录而失败**：0.4 的 Workspace 不再有 `path`，

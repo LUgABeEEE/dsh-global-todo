@@ -650,6 +650,15 @@ Two lessons, both now enforced: resolve a service **when it is used**, not when 
 **reportable** — `/health` now names which fence is in force, because a silent downgrade to a
 stricter path is indistinguishable from a working system until someone else tries to use it.
 
+A later Host release renamed the contract itself. DSH 0.2.2-rc.2 replaced
+`requestRejection() → status | undefined` with `admit() → { peer } | { rejection }`. A fence client
+that keeps calling only the old name reads `undefined` from `?.` on every current Host — byte for
+byte indistinguishable from "no objection" — so a trusted-LAN request carrying no cookie reached
+the handler with a 200. The routes now prefer `admit()`, keep `requestRejection()` for Hosts before
+0.2.2, and fail closed on anything that is neither `{ peer }` nor a numeric `{ rejection }`. The
+local-script carve-out is unchanged: a credential-less loopback request still bypasses a refusal
+from either contract, and a fence that cannot answer is never rescued.
+
 ## Automatic collection has to be opt-in, bounded, and aimed
 
 Asking a model to remember things on its own initiative works some of the time, which is not
